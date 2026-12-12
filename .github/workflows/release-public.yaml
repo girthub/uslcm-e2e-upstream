@@ -1,0 +1,54 @@
+name: Publish Public Release Image
+
+on:
+  push:
+    tags:
+      - "1.0.*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push public OCI image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: mode=min
+          tags: ghcr.io/girthub/uslcm-e2e-upstream/e2e-hello:${{ github.ref_name }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/girthub/uslcm-e2e-upstream
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Create GitHub Release after public image is live
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gh release create "${TAG}" \
+            --title "${TAG}" \
+            --notes "Public E2E graduation image: ghcr.io/girthub/uslcm-e2e-upstream/e2e-hello:${TAG}@${DIGEST}"
