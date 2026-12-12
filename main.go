@@ -9,7 +9,7 @@ import (
 
 var (
 	version = "0.1.0"
-	feature = "pr-commit-b-20261212084121"
+	feature = "pr-commit-b-20261212092500"
 )
 
 func main() {
